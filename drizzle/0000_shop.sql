@@ -1,0 +1,3 @@
+CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, details TEXT NOT NULL, category TEXT NOT NULL, price INTEGER NOT NULL CHECK(price > 0), image INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1);
+--> statement-breakpoint
+CREATE TABLE orders (id TEXT PRIMARY KEY, created INTEGER NOT NULL, items TEXT NOT NULL, total INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'new', confirmed INTEGER);
