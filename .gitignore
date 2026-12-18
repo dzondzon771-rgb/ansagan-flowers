@@ -1,4 +1,12 @@
 .env*
 *.sqlite*
+*.db*
 dist/
 node_modules/
+**/bin/
+**/obj/
+.vs/
+.dotnet/
+release/
+*.user
+shop.txt*
