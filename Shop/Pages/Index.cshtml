@@ -149,6 +149,9 @@ else
         {
             <form method="post">
                 <input type="hidden" name="token" value="@Model.Token">
+                <label>Атыңыз (міндетті емес)<input name="customer" maxlength="60" autocomplete="given-name"></label>
+                <label>Телефон (міндетті емес)<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+7 700 000 00 00"></label>
+                <p class="muted">Атыңыз бен телефоныңызды көрсетсеңіз, олар тапсырыспен бірге сақталады. Флорист сізбен осы нөмір арқылы байланыса алады.</p>
                 <label>Алу тәсілі<select name="method">@foreach(var m in IndexModel.Methods){<option>@m</option>}</select></label>
                 <label>Алу күні<input type="date" required name="day" min="@Store.Today" max="@(Store.Now.AddDays(90).ToString("yyyy-MM-dd"))" value="@Store.Today"></label>
                 <label>Қалаған уақыт<select name="slot">@foreach(var s in IndexModel.Slots){<option>@s</option>}</select></label>
@@ -161,7 +164,7 @@ else
         }
         <a href="/#catalog">Таңдауды жалғастыру</a>
     }
-    else if(view is "admin" or "manage" or "edit")
+    else if(view is "manage" or "edit")
     {
         <partial name="_Admin" model="Model"/>
     }
@@ -175,5 +178,5 @@ else
 <details><summary>Төлем қалай жасалады?</summary><p>Флорист тапсырысты растағанда жалпы соманы және төлем тәсілін хабарлайды. Сайтта банк картасының деректері сұралмайды.</p></details>
 <details><summary>Гүлді қалай ұзақ сақтауға болады?</summary><p>Кесілген гүлдердің сабағын таза құралмен сәл қысқартып, суға түсетін жапырақтарын алып тастаңыз. Суды күнделікті ауыстырып, гүлді күн сәулесі мен жылу көздерінен алыс ұстаңыз.</p></details>
 </div></div></section></main>
-<footer id="contact"><div class="wrap row"><div><h3>Ansagan Flowers</h3>Аңсаған Шыңғыс</div><a href="/#catalog">Каталог</a><a href="/?view=delivery">Жеткізу және төлем</a><a class="wa" href="https://wa.me/77088458107"><svg><use href="#wa"/></svg>+7 708 845 81 07</a><a href="/?view=admin">Дүкенді басқару</a></div></footer>
+<footer id="contact"><div class="wrap row"><div><h3>Ansagan Flowers</h3>Аңсаған Шыңғыс</div><a href="/#catalog">Каталог</a><a href="/?view=delivery">Жеткізу және төлем</a><a class="wa" href="https://wa.me/77088458107"><svg><use href="#wa"/></svg>+7 708 845 81 07</a><a href="/admin">Әкімші панелі</a></div></footer>
 </body></html>

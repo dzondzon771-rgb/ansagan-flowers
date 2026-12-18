@@ -1,22 +1,15 @@
 @model IndexModel
-@if(!Model.Admin)
-{
-    <form method="post">
-        <label>Әкімші құпиясөзі<input type="password" name="password" required autocomplete="current-password"></label>
-        <button class="primary" name="op" value="login">Кіру</button>
-    </form>
-}
-else if(Model.Screen=="manage")
+@if(Model.Admin && Model.Screen=="manage")
 {
     <a href="/?view=edit" class="primary">Гүл шоғын қосу</a>
-    <a href="/?view=admin">Тапсырыстар</a>
+    <a href="/admin">Тапсырыстар</a>
     @foreach(var p in Model.Catalog)
     {
         <a class="adminrow" href="/?view=edit&id=@p.Id"><img alt="@p.Name" src="/assets/@(p.Image).webp">
         <span>@p.Name · @Model.Price(p.Price) @(!p.Active?"(жасырын)":"")</span><small>Өзгерту</small></a>
     }
 }
-else if(Model.Screen=="edit")
+else if(Model.Admin && Model.Screen=="edit")
 {
     var p=Model.Catalog.Find(x=>x.Id==Model.Id)??new Flower(0,"","","",1,0);
     <form method="post">
@@ -33,30 +26,4 @@ else if(Model.Screen=="edit")
         <button class="primary" name="op" value="save">Сақтау</button>
     </form>
     <a href="/?view=manage">Артқа</a>
-}
-else
-{
-    var paid=Model.Orders.Where(o=>o.PaidDay==Store.Today && o.Status=="paid").Select(o=>(decimal)o.Total).ToList();
-    <strong>Бүгінгі түсім · @Model.Price(paid.Sum())</strong>
-    <p class="muted">Төленгені: @paid.Count · Орташа: @Model.Price(paid.DefaultIfEmpty().Average())<br>
-    Ең азы: @Model.Price(paid.DefaultIfEmpty().Min()) · Ең көбі: @Model.Price(paid.DefaultIfEmpty().Max())<br>Астана уақыты бойынша</p>
-    <div class="row"><a href="/?view=manage">Каталог</a><a href="/?view=admin">Жаңарту</a>
-    <form method="post"><button name="op" value="logout">Шығу</button></form></div>
-    <form method="get" class="row"><input type="hidden" name="view" value="admin"><input type="search" name="q" value="@Model.Q" placeholder="Өтінім нөмірі"><button>Іздеу</button></form>
-    @foreach(var order in Model.Orders.Where(o=>o.Code.Contains(Model.Q.TrimStart('№'),StringComparison.OrdinalIgnoreCase)))
-    {
-        <div class="order"><strong>№@order.Code · @Model.Price(order.Total)</strong>
-            <small>@order.Created</small>
-            <p>@string.Join(", ",order.Items.Select(i=>i.Flower.Name+" × "+i.Count))</p>
-            <p>@order.Method · @order.Day · @order.Slot</p>
-            <form method="post" class="row"><input type="hidden" name="orderId" value="@order.Id">
-                <select name="status" aria-label="Мәртебе">
-                @for(int i=0;i<3;i++){
-                    <option value="@IndexModel.Statuses[i]" selected="@(IndexModel.Statuses[i]==order.Status)">@IndexModel.Labels[i]</option>
-                }
-                </select><button name="op" value="status">Сақтау</button>
-            </form>
-        </div>
-    }
-    @if(!Model.Orders.Any()){<p>Өтінім жоқ.</p>}
 }

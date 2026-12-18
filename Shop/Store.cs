@@ -7,7 +7,7 @@ public record Line(Flower Flower, int Count)
     public long Sum => (long)Flower.Price * Count;
 }
 public record Order(string Id, List<Line> Items, string Method, string Day, string Slot,
-    string Status, string? PaidDay, string Created)
+    string Status, string? PaidDay, string Created, string Customer = "", string Phone = "")
 {
     public string Code => Id[..8].ToUpperInvariant();
     public long Total => Items.Sum(i => i.Sum);
@@ -15,6 +15,7 @@ public record Order(string Id, List<Line> Items, string Method, string Day, stri
     {
         var lines = new List<string> { "Сәлеметсіз бе! Гүлге тапсырыс бергім келеді.", "Тапсырыс №" + Code };
         lines.AddRange(Items.Select(i => $"{i.Flower.Name} × {i.Count} — {i.Sum} ₸"));
+        if (Customer.Length>0) lines.Add("Атым: "+Customer);
         lines.Add($"Барлығы: {Total} ₸");
         lines.Add($"{Method} · {Day} · {Slot}");
         if (!string.IsNullOrWhiteSpace(note)) lines.Add("Ашықхатқа: " + note);
@@ -23,7 +24,7 @@ public record Order(string Id, List<Line> Items, string Method, string Day, stri
     }
 }
 
-public class Store
+public partial class Store
 {
     readonly string connectionString;
     readonly string password;
@@ -56,9 +57,20 @@ public class Store
                 paidDay TEXT, created TEXT NOT NULL);
             """;
         cmd.ExecuteNonQuery();
+        foreach (var field in new[]{"customer","phone"})
+        {
+            cmd.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name='{field}'";
+            if ((long)cmd.ExecuteScalar()! == 0)
+            {
+                cmd.CommandText = $"ALTER TABLE orders ADD COLUMN {field} TEXT NOT NULL DEFAULT ''";
+                cmd.ExecuteNonQuery();
+            }
+        }
         cmd.CommandText = "SELECT COUNT(*) FROM flowers";
         if ((long)cmd.ExecuteScalar()! == 0)
             foreach (var f in Samples) SaveFlower(f, con, tx, true);
+        cmd.CommandText = "UPDATE orders SET status='accepted' WHERE status='paid'";
+        cmd.ExecuteNonQuery();
         tx.Commit();
     }
 
@@ -113,7 +125,7 @@ public class Store
     }
 
     // Чекке сатылған кездегі атау мен бағаны көшіреміз.
-    public Order Place(string id, List<Line> items, string method, string day, string slot)
+    public Order Place(string id, List<Line> items, string method, string day, string slot, string customer="", string phone="")
     {
         lock (gate)
         {
@@ -121,44 +133,68 @@ public class Store
             if (items.Count is 0 or > 50 || items.Any(i=>i.Count is <1 or >99 || !products.Contains(i.Flower)))
                 throw new ArgumentException("Каталог өзгерді. Себетті қайта тексеріңіз.");
             using var con = Open();
-            using var cmd = con.CreateCommand();
-            cmd.CommandText = "INSERT OR IGNORE INTO orders VALUES($id,$items,$method,$day,$slot,'new',NULL,$created)";
-            var order = new Order(id,items,method,day,slot,"new",null,Now.ToString("yyyy-MM-dd HH:mm:ss"));
-            cmd.Parameters.AddWithValue("$id", order.Id);
-            cmd.Parameters.AddWithValue("$items", JsonSerializer.Serialize(items));
-            cmd.Parameters.AddWithValue("$method", order.Method);
-            cmd.Parameters.AddWithValue("$day", order.Day);
-            cmd.Parameters.AddWithValue("$slot", order.Slot);
-            cmd.Parameters.AddWithValue("$created", order.Created);
-            if (cmd.ExecuteNonQuery()==0) throw new ArgumentException("Бұл өтінім сақталған. Себетке оралыңыз.");
+            var order = new Order(id,items,method,day,slot,"new",null,Now.ToString("yyyy-MM-dd HH:mm:ss"),customer,phone);
+            if (!InsertOrder(order,con,null)) throw new ArgumentException("Бұл өтінім сақталған. Себетке оралыңыз.");
             return order;
         }
+    }
+
+    static bool InsertOrder(Order order, SqliteConnection con, SqliteTransaction? tx)
+    {
+        using var cmd = con.CreateCommand();
+        cmd.Transaction=tx;
+        cmd.CommandText = """
+            INSERT OR IGNORE INTO orders(id,items,method,day,slot,status,paidDay,created,customer,phone)
+            VALUES($id,$items,$method,$day,$slot,$status,$paidDay,$created,$customer,$phone)
+            """;
+        cmd.Parameters.AddWithValue("$id",order.Id);
+        cmd.Parameters.AddWithValue("$items",JsonSerializer.Serialize(order.Items));
+        cmd.Parameters.AddWithValue("$method",order.Method);
+        cmd.Parameters.AddWithValue("$day",order.Day);
+        cmd.Parameters.AddWithValue("$slot",order.Slot);
+        cmd.Parameters.AddWithValue("$status",order.Status);
+        cmd.Parameters.AddWithValue("$paidDay",(object?)order.PaidDay??DBNull.Value);
+        cmd.Parameters.AddWithValue("$created",order.Created);
+        cmd.Parameters.AddWithValue("$customer",order.Customer);
+        cmd.Parameters.AddWithValue("$phone",order.Phone);
+        return cmd.ExecuteNonQuery()==1;
     }
 
     public List<Order> Orders()
     {
         using var con = Open();
         using var cmd = con.CreateCommand();
-        cmd.CommandText = "SELECT * FROM orders ORDER BY rowid DESC";
+        cmd.CommandText = "SELECT id,items,method,day,slot,status,paidDay,created,customer,phone FROM orders ORDER BY created DESC,rowid DESC";
         using var r = cmd.ExecuteReader();
         var list = new List<Order>();
         while (r.Read())
             list.Add(new(r.GetString(0),JsonSerializer.Deserialize<List<Line>>(r.GetString(1))!,
                 r.GetString(2),r.GetString(3),r.GetString(4),r.GetString(5),
-                r.IsDBNull(6)?null:r.GetString(6),r.GetString(7)));
+                r.IsDBNull(6)?null:r.GetString(6),r.GetString(7),r.GetString(8),r.GetString(9)));
         return list;
     }
 
-    public void SetStatus(string id, string status)
+    public static readonly Dictionary<string,string> Stages = new()
     {
-        if (status is not ("new" or "paid" or "cancelled")) throw new ArgumentException("Мәртебе қате.");
+        ["new"]="Жаңа", ["accepted"]="Қабылданды", ["ready"]="Дайын",
+        ["completed"]="Берілді", ["cancelled"]="Бас тартылды"
+    };
+
+    public bool SetStatus(string id, string status, bool paid)
+    {
+        if (!Stages.ContainsKey(status)) return false;
         using var con = Open();
         using var cmd = con.CreateCommand();
-        cmd.CommandText = "UPDATE orders SET status=$state,paidDay=$day WHERE id=$id AND status<>$state";
+        // Мәртебе ауысқанда бұрынғы төлем күнін сақтаймыз.
+        cmd.CommandText = """
+            UPDATE orders SET status=$state,
+            paidDay=CASE WHEN $paid THEN COALESCE(paidDay,$today) ELSE NULL END WHERE id=$id
+            """;
         cmd.Parameters.AddWithValue("$id", id);
         cmd.Parameters.AddWithValue("$state", status);
-        cmd.Parameters.AddWithValue("$day", status=="paid"?Today:DBNull.Value);
-        cmd.ExecuteNonQuery();
+        cmd.Parameters.AddWithValue("$paid", paid && status!="cancelled");
+        cmd.Parameters.AddWithValue("$today", Today);
+        return cmd.ExecuteNonQuery()==1;
     }
 
     public void SelfTest()
@@ -168,11 +204,12 @@ public class Store
         var rose = list.Single(p=>p.Id==2);
         var o = Place(Guid.NewGuid().ToString(), [new(rose,2),new(list[0],1)], "Жеткізу", Today, "Түсте");
         Save(rose with { Price=100, Active=false });
-        SetStatus(o.Id,"paid");
+        SetStatus(o.Id,"ready",true);
         if (Products().Count!=35 || Orders().Single().Total!=68300 || Orders().Single().PaidDay!=Today
             || !o.WhatsApp("").StartsWith("https://wa.me/77088458107?text=")) throw new Exception("Order");
-        SetStatus(o.Id,"cancelled");
+        SetStatus(o.Id,"cancelled",false);
         if (Orders().Single().PaidDay!=null) throw new Exception("Status");
+        if (RestoreOrders(BackupOrders())!=0) throw new Exception("Duplicate import");
         Console.WriteLine("C# test passed: catalog, sale, price history, WhatsApp, payment, cancellation.");
     }
 }

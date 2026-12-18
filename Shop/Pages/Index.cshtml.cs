@@ -11,15 +11,12 @@ public class IndexModel(Store store) : PageModel
     public bool Admin => Session.GetString("admin")=="yes";
     public List<Flower> Catalog {get; private set;} = [];
     public List<Flower> Results {get; private set;} = [];
-    public List<Order> Orders {get; private set;} = [];
     public List<Flower> Samples => store.Samples;
     public List<Line> Cart {get; private set;} = [];
     public HashSet<int> Likes {get; private set;} = [];
     public static readonly string[] Methods = ["Жеткізу","Өзім алып кетемін"];
     public static readonly string[] Slots = ["Келісу бойынша","Таңертең","Түсте","Кешке"];
     public static readonly string[] Categories = ["Барлығы","Раушандар","Пиондар","Қызғалдақтар","Гортензиялар","Аралас гүлдер","Қорап пен себет"];
-    public static readonly string[] Statuses = ["new","paid","cancelled"];
-    public static readonly string[] Labels = ["Өтінім","Төленді","Бас тартылды"];
     public string Screen {get; private set;} = "";
     public int Id {get; private set;}
     public string Token {get; private set;} = "";
@@ -40,14 +37,14 @@ public class IndexModel(Store store) : PageModel
         return available.Where(p=>p.Active && counts.ContainsKey(p.Id)).Select(p=>new Line(p,counts[p.Id])).ToList();
     }
 
-    public void OnGet(string view="",int id=0)
+    public IActionResult OnGet(string view="",int id=0)
     {
         Screen = view??"";
         Id = id;
         Catalog = store.Products(Admin && Screen is "manage" or "edit");
         Cart = Basket(Catalog);
         Likes = Read<HashSet<int>>("likes");
-        if (Admin && Screen=="admin") Orders = store.Orders();
+        if (Screen=="admin" || (!Admin && Screen is "manage" or "edit")) return LocalRedirect("/admin");
         if (Screen=="checkout")
         {
             Token = Session.GetString("token")??Guid.NewGuid().ToString("N");
@@ -69,6 +66,7 @@ public class IndexModel(Store store) : PageModel
             "name" => query.OrderBy(f=>f.Name,StringComparer.Create(CultureInfo.GetCultureInfo("kk-KZ"),true)),
             _ => query.OrderBy(f=>Array.IndexOf(featured,f.Image) is int rank && rank>=0?rank:100+f.Image)
         }).ToList();
+        return Page();
     }
 
     public IActionResult OnPost(string op,int id=0)
@@ -106,23 +104,27 @@ public class IndexModel(Store store) : PageModel
                         !DateTime.TryParseExact(day,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var date)
                         || date<Store.Now.Date || date>Store.Now.Date.AddDays(90))
                         throw new ArgumentException("Күн мен уақытты тексеріңіз.");
-                    var order=store.Place(token,lines,method,day,slot);
+                    string customer=Field("customer"), phone=Field("phone");
+                    back="/?view=checkout";
+                    if(customer.Length>60 || customer.Any(char.IsControl))
+                        throw new ArgumentException("Атыңызды тексеріңіз.");
+                    if(phone.Length>0)
+                    {
+                        if(phone.Length>30 || phone.Any(c=>!char.IsAsciiDigit(c) && !"+- ()".Contains(c)))
+                            throw new ArgumentException("Телефон нөмірін тексеріңіз.");
+                        phone=new string(phone.Where(char.IsAsciiDigit).ToArray());
+                        if(phone.Length==10) phone="7"+phone;
+                        if(phone.Length==11 && phone.StartsWith('8')) phone="7"+phone[1..];
+                        if(phone.Length!=11 || !phone.StartsWith('7'))
+                            throw new ArgumentException("Нөмірді +7 700 000 00 00 түрінде енгізіңіз.");
+                    }
+                    var order=store.Place(token,lines,method,day,slot,customer,phone);
                     Session.Remove("cart");
                     Session.Remove("token");
                     Session.Remove("quote");
                     return Redirect(order.WhatsApp(note));
-                case "login":
-                    if(store.CheckPassword(Field("password"))) Session.SetString("admin","yes");
-                    else TempData["error"]="Құпиясөз қате.";
-                    return LocalRedirect("/?view=admin");
-                case "logout":Session.Remove("admin");return LocalRedirect("/");
             }
             if(!Admin)return Unauthorized();
-            if(op=="status")
-            {
-                store.SetStatus(Field("orderId"),Field("status"));
-                return LocalRedirect("/?view=admin");
-            }
             if(op=="save")
             {
                 back="/?view=edit&id="+id;
