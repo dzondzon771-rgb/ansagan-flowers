@@ -2,8 +2,10 @@ import http from 'node:http'
 import {connect} from './postgres.js'
 import worker from './dist/server/index.js'
 const {DATABASE_URL,SHOP_KEY,PORT}=process.env
-if(!DATABASE_URL||!SHOP_KEY||SHOP_KEY.length<16)throw Error('Configure DATABASE_URL and a strong SHOP_KEY (16+ characters)')
-const env={DB:await connect(DATABASE_URL),SHOP_KEY}
+if(!SHOP_KEY||SHOP_KEY.length<16)throw Error('Configure a strong SHOP_KEY (16+ characters)')
+if(!DATABASE_URL && process.env.SHOP_DEMO!=='1')throw Error('Configure DATABASE_URL for persistent storage')
+const DB=DATABASE_URL?await connect(DATABASE_URL):(await import('./db.js')).connect('shop.sqlite')
+const env={DB,SHOP_KEY}
 const requests=new Map()
 setInterval(()=>requests.clear(),60000).unref()
 http.createServer(async(req,res)=>{
