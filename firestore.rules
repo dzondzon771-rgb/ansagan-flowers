@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function line(i) {
+      let x = request.resource.data.Items[i];
+      let f = x.Flower;
+      return x.keys().hasOnly(['Flower','Count','Sum'])
+        && x.Count is int && x.Count > 0 && x.Count <= 99
+        && f.Id is int && f.Active == true
+        && f == get(/databases/$(database)/documents/flowers/$(f.Id)).data
+        && x.Sum == f.Price * x.Count;
+    }
+    function amount(i) {
+      return request.resource.data.Items.size() > i ? request.resource.data.Items[i].Sum : 0;
+    }
+    match /orders/{id} {
+      allow create: if valid(request.resource.data, id);
+    }
+    function valid(o,id) {
+      let n = o.Items.size();
+      return o.keys().hasOnly(['Id','Code','Items','Total','Status','PaidDay','Method','Day','Slot','Customer','Phone','Created'])
+        && id.matches('[a-f0-9]{32}') && id == o.Id && o.Code == id[0:8].upper()
+        && o.Status == 'new' && o.PaidDay == null
+        && o.Method in ['Жеткізу','Өзім алып кетемін']
+        && o.Slot in ['Келісу бойынша','Таңертең','Түсте','Кешке']
+        && o.Customer is string && o.Customer.size() <= 60
+        && o.Phone.matches('^(7[0-9]{10})?$')
+        && o.Day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && o.Created.matches('[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}')
+        && o.Items is list && n >= 1 && n <= 8
+        && line(0) && (n<2 || line(1)) && (n<3 || line(2)) && (n<4 || line(3))
+        && (n<5 || line(4)) && (n<6 || line(5)) && (n<7 || line(6)) && (n<8 || line(7))
+        && o.Total == amount(0)+amount(1)+amount(2)+amount(3)+amount(4)+amount(5)+amount(6)+amount(7);
+    }
+  }
+}

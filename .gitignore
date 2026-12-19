@@ -8,3 +8,5 @@ __pycache__/
 shop.txt
 *.pem
 *.key
+!firebase.json
+public/
