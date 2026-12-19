@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="kk"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Әкімші панелі · Ansagan Flowers</title>
+<link rel="stylesheet" href="/admin.css">
+</head><body>
+<header><div class="wrap bar">
+<a class="brand" href="/admin"><span>Ansagan</span> FLOWERS</a>
+<div class="links"><a href="/">Дүкен</a>
+{% if Authorized %}
+<a href="/?view=manage">Каталог</a>
+<form method="post" action="/admin?handler=Logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost">Шығу</button></form>
+{% endif %}
+</div></div></header>
+{% if not Authorized %}
+    <main class="login">
+        <div class="art"></div>
+        <form method="post" action="/admin?handler=Login"><input type="hidden" name="csrf" value="{{ csrf }}">
+            <h1>Әкімші панелі</h1>
+            <p>Тапсырыстарды көру үшін дүкеннің құпиясөзін енгізіңіз.</p>
+            {% if alert %}<p role="alert">{{ alert }}</p>{% endif %}
+            <label>Құпиясөз<input type="password" name="password" autocomplete="current-password" required></label>
+            <button>Кіру</button>
+        </form>
+    </main>
+{% else %}
+<main class="wrap">
+<div class="pageTitle"><div><p class="date">{{ DateLabel(today) }} · Астана уақыты</p><h1>Тапсырыстар</h1></div>
+<a class="ghost" href="{{ Link(Filter,PageNo) }}">Жаңарту</a></div>
+{% if alert %}<p role="alert">{{ alert }}</p>{% endif %}
+{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+<section class="stats" aria-label="Дүкен көрсеткіштері">
+    <div class="cash"><span>Бүгінгі түсім</span><strong>{{ Money(paid|sum) }}</strong><small>Төленгені · {{ paid |length }}</small></div>
+    <a href="/admin?stage=new"><span>Жаңа тапсырыстар</span><strong>{{ fresh }}</strong><small>Қабылдауды күтуде</small></a>
+    <a href="/admin?day={{ today }}"><span>Бүгін беру керек</span><strong>{{ due }}</strong><small>Бүгінгі тізімді ашу</small></a>
+    <div><span>Орташа чек</span><strong>{{ Money(Average(paid)) }}</strong><small>Бүгінгі төлемдер</small></div>
+</section>
+<details class="tools"><summary>Есеп және сақтық көшірме</summary>
+    <div class="toolsBody">
+        <div><h2>Бүгінгі төлемдер</h2><p>Ең аз чек · {{ Money(Min(paid)) }}<br>Ең үлкен чек · {{ Money(Max(paid)) }}</p></div>
+        <div><h2>Барлық тапсырыс</h2><p>Көшірмені жүйелі түрде сақтаңыз.</p>
+            <form method="post" action="/admin?handler=Backup"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Көшірмені жүктеу</button></form></div>
+        <div><h2>Қалпына келтіру</h2><p>Көшірме сол құпиясөзбен ашылады. Тізімдегі тапсырыстар өзгермейді.</p>
+            <form method="post" action="/admin?handler=Restore" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="file" name="backup" accept=".afb" required aria-label="Сақтық көшірме"><button class="ghost">Қалпына келтіру</button>
+            </form></div>
+    </div>
+</details>
+<form method="get" class="filters" action="/admin">
+    <input type="hidden" name="stage" value="{{ Filter }}">
+    <label>Іздеу<input type="search" name="q" value="{{ Query }}" placeholder="№, клиент немесе гүл"></label>
+    <label>Алу күні<input type="date" name="day" value="{{ Day }}"></label>
+    <label>Алу тәсілі<select name="method"><option value="">Барлығы</option>
+        {% for m in Methods %}<option {% if Method==m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select></label>
+    <label>Төлем<select name="payment"><option value="">Барлығы</option><option value="paid" {% if Payment=="paid" %}selected{% endif %}>Төленді</option><option value="unpaid" {% if Payment=="unpaid" %}selected{% endif %}>Төленбеді</option></select></label>
+    <button>Сүзу</button><a href="/admin" class="reset">Тазарту</a>
+</form>
+<nav class="tabs" aria-label="Тапсырыс мәртебесі">
+{% for stage in allStages %}
+    <a class="{{ "active" if Filter==stage.Key else "" }}" href="{{ Link(stage.Key) }}">{{ stage.Value }}</a>
+{% endfor %}
+</nav>
+<div class="summary"><strong>{{ Matches }} тапсырыс</strong><span>Жаңа өтінімді WhatsApp арқылы растаңыз.</span></div>
+{% if not Visible %}
+    <section class="empty">
+    {% if Orders|length==0 %}
+        <h2>Әзірге тапсырыс жоқ</h2><p>Сатып алушы «WhatsApp-қа өту» батырмасын басқанда өтінім осында сақталады.</p>
+    {% else %}
+        <h2>Тапсырыс табылмады</h2><a href="/admin">Сүзгіні тазарту</a>
+    {% endif %}
+    </section>
+{% endif %}
+{% for o in Visible %}
+    <details class="order">
+        <summary>
+            <div class="who"><b>№{{ o.Code }}</b><small>{{ DateLabel(o.Created[:10]) }} · {{ o.Created[11:16] }}</small></div>
+            <div class="bouquet">
+                <img src="/assets/{{ o.Items[0].Flower.Image }}.webp" alt="">
+                <div><b>{{ o.Items[0].Flower.Name }} × {{ o.Items[0].Count }} {{ "+ " ~ (o.Items|length - 1) if o.Items|length > 1 else "" }}</b>
+                <small>{{ "Аты көрсетілмеген" if o.Customer|length==0 else o.Customer }}</small></div>
+            </div>
+            <div class="when"><b>{{ o.Method }}</b><small>{{ DateLabel(o.Day) }} · {{ o.Slot }}</small></div>
+            <div class="cost"><b>{{ Money(o.Total) }}</b><small>{{ "Төленді" if o.PaidDay else "Күші жойылды" if o.Status=="cancelled" else "Төленбеді" }}</small></div>
+            <span class="badge {{ o.Status }}">{{ Stages[o.Status] }}</span>
+        </summary>
+        <div class="inside">
+            <section>
+                <h2>Тапсырыс құрамы</h2>
+                {% for i in o.Items %}
+                    <div class="line"><div><b>{{ i.Flower.Name }}</b><small>{{ i.Flower.Details }}</small>
+                    <small>{{ i.Count }} × {{ Money(i.Flower.Price) }}</small></div><strong>{{ Money(i.Sum) }}</strong></div>
+                {% endfor %}
+                <div class="line"><b>Барлығы</b><strong>{{ Money(o.Total) }}</strong></div>
+            </section>
+            <section>
+                <h2>Клиент</h2><p>{{ o.Customer if o.Customer|length>0 else "Аты көрсетілмеген" }}</p>
+                {% if o.Phone|length>0 %}
+                    <a href="tel:+{{ o.Phone }}">+{{ o.Phone }}</a>
+                    <a href="https://wa.me/{{ o.Phone }}?text={{ escape_url("Сәлеметсіз бе! Тапсырыс №"+o.Code+" бойынша хабарласып тұрмын.") }}" class="contact">WhatsApp арқылы жазу</a>
+                {% else %}<p>Телефон көрсетілмеген.</p>{% endif %}
+                <p>{{ o.Method }}<br>{{ DateLabel(o.Day) }} · {{ o.Slot }}</p>
+            </section>
+            <form method="post" action="/admin?handler=Update"><input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="orderId" value="{{ o.Id }}">
+                <input type="hidden" name="back" value="{{ Link(Filter,PageNo) }}">
+                <label>Мәртебе<select name="status">
+                    {% for stage in StageList %}<option value="{{ stage.Key }}" {% if o.Status==stage.Key %}selected{% endif %}>{{ stage.Value }}</option>{% endfor %}
+                </select></label>
+                <label class="check"><input type="checkbox" name="paid" value="true" {% if o.PaidDay!=none %}checked{% endif %}> Төленді {{ "" if o.PaidDay==none else DateLabel(o.PaidDay) }}</label>
+                <button>Сақтау</button><small>Бас тартылған тапсырыс түсімге кірмейді.</small>
+            </form>
+        </div>
+    </details>
+{% endfor %}
+{% if Pages>1 %}
+    <div class="pager">
+    {% if PageNo>1 %}<a href="{{ Link(Filter,PageNo-1) }}">Алдыңғы</a>{% endif %}
+    <span>{{ PageNo }} / {{ Pages }}</span>
+    {% if PageNo<Pages %}<a href="{{ Link(Filter,PageNo+1) }}">Келесі</a>{% endif %}
+    </div>
+{% endif %}
+</main>
+{% endif %}
+</body></html>
+
+

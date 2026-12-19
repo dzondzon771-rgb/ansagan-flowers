@@ -1,16 +1,3 @@
-@page
-@model IndexModel
-@{
-    var view = Model.Screen;
-    var subtotal = Model.Cart.Sum(i=>i.Sum);
-    var count = Model.Cart.Sum(i=>i.Count);
-    var selected = Model.Catalog.FirstOrDefault(f=>f.Id==Model.Id);
-    var title = view switch {
-        "admin"=>"Дүкенді басқару", "manage"=>"Каталогты басқару", "edit"=>"Гүл шоғы",
-        "cart"=>"Себет", "checkout"=>"Тапсырысты рәсімдеу", "product"=>selected?.Name??"Гүл табылмады",
-        "menu"=>"Мәзір", "delivery"=>"Жеткізу және төлем", _=>"Гүлдер каталогы"
-    };
-}
 <!doctype html>
 <html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ansagan Flowers — Аңсаған Шыңғыс</title><meta name="description" content="Гүл шоғын таңдап, WhatsApp арқылы тапсырыс беріңіз."><meta name="theme-color" content="#193b2d"><link rel="preload" href="/assets/garden.webp" as="image"><link rel="stylesheet" href="/style.css"></head>
 <body id="home">
@@ -34,144 +21,147 @@
 <div class="icons">
 <a class="phone wa" href="https://wa.me/77088458107"><svg><use href="#wa"/></svg>+7 708 845 81 07</a>
 <a class="icon" href="/?view=search#catalog" aria-label="Іздеу"><svg><use href="#search"/></svg></a>
-<a class="icon" href="/?view=likes#catalog" aria-label="Таңдаулылар"><svg><use href="#heart"/></svg>@if(Model.Likes.Count>0){<b>@Model.Likes.Count</b>}</a>
-<a class="icon" href="/?view=cart" aria-label="Себет"><svg><use href="#bag"/></svg><b>@count</b></a>
+<a class="icon" href="/?view=likes#catalog" aria-label="Таңдаулылар"><svg><use href="#heart"/></svg>{% if Likes|length>0 %}<b>{{ Likes |length }}</b>{% endif %}</a>
+<a class="icon" href="/?view=cart" aria-label="Себет"><svg><use href="#bag"/></svg><b>{{ count }}</b></a>
 </div></div></header>
 <main>
-@if(view is "" or "search" or "likes")
-{
-    @if(view==""){
+{% if view in ["","search","likes"] %}
+    {% if view=="" %}
 <section class="hero"><div class="wrap"><h1>Сезіміңізді<br><em>гүлмен жеткізіңіз</em></h1><p>Жақындарыңызға арналған авторлық гүл шоқтары</p><a class="primary" href="#catalog">Гүл таңдау</a></div></section>
-    }
+    {% endif %}
     <section id="catalog" class="wrap">
     <div class="row">
-        <div class="heading"><h2>@(view=="likes"?"Таңдаулылар":"Гүлдер каталогы")</h2><span id="found">@Model.Results.Count</span></div>
+        <div class="heading"><h2>{{ "Таңдаулылар" if view=="likes" else "Гүлдер каталогы" }}</h2><span id="found">{{ Results |length }}</span></div>
         <a class="refine" href="/?view=search#catalog"><svg><use href="#filter"/></svg>Сүзгі</a>
     </div>
     <div id="filters">
-    @foreach(var c in IndexModel.Categories)
-    {
-        <a href="/?category=@Uri.EscapeDataString(c)#catalog" class="chip @(Model.Category==c && view!="likes"?"active":"")">@c</a>
-    }
+    {% for c in Categories %}
+        <a href="/?category={{ escape_url(c) }}#catalog" class="chip {{ "active" if Category==c  and  view!="likes" else "" }}">{{ c }}</a>
+    {% endfor %}
     <a class="chip extra" href="/?view=search#catalog">Басқа түрлер <svg><use href="#down"/></svg></a>
     </div>
-    @if(view=="search")
-    {
+    {% if view=="search" %}
         <form method="get" action="/#catalog" class="searchForm">
             <input type="hidden" name="view" value="search">
-            <input type="search" name="q" aria-label="Іздеу" placeholder="Гүл атауы" value="@Model.Q">
+            <input type="search" name="q" aria-label="Іздеу" placeholder="Гүл атауы" value="{{ Q }}">
             <select name="category" aria-label="Гүл түрі">
-            @foreach(var c in IndexModel.Categories.Concat(Model.Catalog.Select(f=>f.Category)).Distinct()){
-                <option selected="@(Model.Category==c)">@c</option>
-            }
+            {% for c in AllCategories %}
+                <option {% if Category==c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
             </select>
-            <input type="number" name="min" min="0" max="1000000" placeholder="Бастап, ₸" aria-label="Ең төмен баға" value="@Model.Low">
-            <input type="number" name="max" min="0" max="1000000" placeholder="Дейін, ₸" aria-label="Ең жоғары баға" value="@Model.High">
+            <input type="number" name="min" min="0" max="1000000" placeholder="Бастап, ₸" aria-label="Ең төмен баға" value="{{ Low }}">
+            <input type="number" name="max" min="0" max="1000000" placeholder="Дейін, ₸" aria-label="Ең жоғары баға" value="{{ High }}">
             <select name="sort" aria-label="Сұрыптау">
-                <option value="">Сұрыптау</option><option value="up" selected="@(Model.Sort=="up")">Алдымен арзан</option>
-                <option value="down" selected="@(Model.Sort=="down")">Алдымен қымбат</option>
-                <option value="name" selected="@(Model.Sort=="name")">Атауы бойынша</option>
+                <option value="">Сұрыптау</option><option value="up" {% if Sort=="up" %}selected{% endif %}>Алдымен арзан</option>
+                <option value="down" {% if Sort=="down" %}selected{% endif %}>Алдымен қымбат</option>
+                <option value="name" {% if Sort=="name" %}selected{% endif %}>Атауы бойынша</option>
             </select>
             <button class="primary">Іздеу</button>
             <a href="/#catalog">Тазарту</a>
         </form>
-    }
+    {% endif %}
     <div class="grid" id="grid">
-    @foreach(var f in Model.Results)
-    {
-        <article class="card" id="item-@f.Id">
-        <a class="photo" href="/?view=product&id=@f.Id"><img loading="lazy" alt="@f.Name" src="/assets/@(f.Image).webp"></a>
-        @if(f.Image is 9 or 28 or 25 or 29 or 31 or 32){<span class="tag">Жаңа</span>}
-        <form method="post" class="heartForm">
-            <input type="hidden" name="id" value="@f.Id">
-            <input type="hidden" name="back" value="@(Model.ReturnPath.Replace("#catalog","#item-"+f.Id))">
-            <button name="op" value="like" class="icon like @(Model.Likes.Contains(f.Id)?"liked":"")" aria-label="Таңдаулыға қосу"><svg><use href="#heart"/></svg></button>
+    {% for f in Results %}
+        <article class="card" id="item-{{ f.Id }}">
+        <a class="photo" href="/?view=product&id={{ f.Id }}"><img loading="lazy" alt="{{ f.Name }}" src="/assets/{{ f.Image }}.webp"></a>
+        {% if f.Image in [9,28,25,29,31,32] %}<span class="tag">Жаңа</span>{% endif %}
+        <form method="post" class="heartForm"><input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="id" value="{{ f.Id }}">
+            <input type="hidden" name="back" value="{{ ReturnPath ~ "#item-" ~ f.Id }}">
+            <button name="op" value="like" class="icon like {{ "liked" if f.Id in Likes else "" }}" aria-label="Таңдаулыға қосу"><svg><use href="#heart"/></svg></button>
         </form>
-        <h4><a href="/?view=product&id=@f.Id">@f.Name</a></h4><p>@f.Details</p>
-        <form method="post" class="row"><input type="hidden" name="id" value="@f.Id">
-            <strong>@Model.Price(f.Price)</strong>
+        <h4><a href="/?view=product&id={{ f.Id }}">{{ f.Name }}</a></h4><p>{{ f.Details }}</p>
+        <form method="post" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ f.Id }}">
+            <strong>{{ Price(f.Price) }}</strong>
             <button class="add" name="op" value="add" aria-label="Себетке қосу"><svg><use href="#bag"/></svg><span>Себетке</span></button>
         </form>
         </article>
-    }
-    @if(Model.Results.Count==0){<div class="wide">Гүл табылмады. <a href="/#catalog">Барлық гүлді көру</a></div>}
+    {% endfor %}
+    {% if Results|length==0 %}<div class="wide">Гүл табылмады. <a href="/#catalog">Барлық гүлді көру</a></div>{% endif %}
     </div></section>
-}
-else
-{
-<section class="sheet @(view=="product"?"large":"")">
-    <div class="row head"><h3>@title</h3><a class="icon" aria-label="Жабу" href="/#catalog"><svg><use href="#close"/></svg></a></div>
+{% else %}
+<section class="sheet {{ "large" if view=="product" else "" }}">
+    <div class="row head"><h3>{{ title }}</h3><a class="icon" aria-label="Жабу" href="/#catalog"><svg><use href="#close"/></svg></a></div>
     <div id="body">
-    @if(Model.Error is string error){<p role="alert" id="error">@error</p>}
-    @if(view=="menu")
-    {
+    {% if error %}<p role="alert" id="error">{{ error }}</p>{% endif %}
+    {% if view=="menu" %}
         <a href="/">Басты бет</a><a href="/#catalog">Каталог</a><a href="/?view=delivery">Жеткізу және төлем</a><a href="#contact">Байланыс</a>
-    }
-    else if(view=="delivery")
-    {
+    {% elif view=="delivery" %}
         <p>Себетке гүл қосып, алу күні мен уақытын таңдаңыз. WhatsApp-та дайын хабарламаны жіберіңіз.</p>
         <p>Жеткізу ақысы мекенжайға байланысты. Мекенжайды, жеткізу уақытын және төлем тәсілін флористпен келісіңіз.</p>
         <a class="primary" href="https://wa.me/77088458107"><svg><use href="#wa"/></svg>Сатушыға жазу</a>
-    }
-    else if(view=="product" && selected is Flower flower)
-    {
-        <div class="product"><img alt="@flower.Name" src="/assets/@(flower.Image).webp">
+    {% elif view=="product"  and  flower %}
+        <div class="product"><img alt="{{ flower.Name }}" src="/assets/{{ flower.Image }}.webp">
         <div class="desc">
-        <p class="muted">@flower.Category · №@flower.Id</p><h3>@Model.Price(flower.Price)</h3>
-        <div><strong>Құрамы</strong><p>@flower.Details</p></div>
+        <p class="muted">{{ flower.Category }} · №{{ flower.Id }}</p><h3>{{ Price(flower.Price) }}</h3>
+        <div><strong>Құрамы</strong><p>{{ flower.Details }}</p></div>
         <p class="muted">Гүлдің реңкі маусымға қарай өзгеруі мүмкін. Нақты құрамын флористпен келісіңіз.</p>
-        <form class="row" method="post">
-            <input type="hidden" name="id" value="@flower.Id"><input type="hidden" name="back" value="/?view=product&id=@flower.Id">
+        <form class="row" method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="id" value="{{ flower.Id }}"><input type="hidden" name="back" value="/?view=product&id={{ flower.Id }}">
             <button name="op" value="add" class="primary"><svg><use href="#bag"/></svg>Себетке қосу</button>
-            <button name="op" value="like" aria-label="Таңдаулыға қосу" class="outline save @(Model.Likes.Contains(flower.Id)?"liked":"")"><svg><use href="#heart"/></svg></button>
+            <button name="op" value="like" aria-label="Таңдаулыға қосу" class="outline save {{ "liked" if flower.Id in Likes else "" }}"><svg><use href="#heart"/></svg></button>
         </form>
-        <a href="/#item-@flower.Id">Каталогқа оралу</a>
+        <a href="/#item-{{ flower.Id }}">Каталогқа оралу</a>
         </div></div>
-    }
-    else if(view=="cart" || view=="checkout")
-    {
-        @if(count==0){<p>Себетіңіз бос.</p>}
-        else if(view=="cart")
-        {
-            @foreach(var i in Model.Cart){
-                <div class="line"><img alt="@i.Flower.Name" src="/assets/@(i.Flower.Image).webp"><div><strong>@i.Flower.Name</strong>
-                <form method="post" class="qty">
-                    <input type="hidden" name="id" value="@i.Flower.Id">
-                    <button name="op" value="minus">−</button>@i.Count<button name="op" value="add" disabled="@(i.Count>=99)">+</button>
+    {% elif view=="cart"  or  view=="checkout" %}
+        {% if count==0 %}<p>Себетіңіз бос.</p>{% elif view=="cart" %}
+            {% for i in Cart %}
+                <div class="line"><img alt="{{ i.Flower.Name }}" src="/assets/{{ i.Flower.Image }}.webp"><div><strong>{{ i.Flower.Name }}</strong>
+                <form method="post" class="qty"><input type="hidden" name="csrf" value="{{ csrf }}">
+                    <input type="hidden" name="id" value="{{ i.Flower.Id }}">
+                    <button name="op" value="minus">−</button>{{ i.Count }}<button name="op" value="add" {% if i.Count>=99 %}disabled{% endif %}>+</button>
                     <button name="op" value="remove">Өшіру</button>
-                </form></div><strong>@Model.Price(i.Sum)</strong></div>
-            }
-            <div class="row total">Барлығы<strong>@Model.Price(subtotal)</strong></div>
+                </form></div><strong>{{ Price(i.Sum) }}</strong></div>
+            {% endfor %}
+            <div class="row total">Барлығы<strong>{{ Price(subtotal) }}</strong></div>
             <p class="muted">Жеткізу ақысы бөлек келісіледі.</p>
             <a class="primary" href="/?view=checkout">Тапсырысты рәсімдеу</a>
-        }
-        else
-        {
-            <form method="post">
-                <input type="hidden" name="token" value="@Model.Token">
+        {% else %}
+            <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="token" value="{{ Token }}">
                 <label>Атыңыз (міндетті емес)<input name="customer" maxlength="60" autocomplete="given-name"></label>
                 <label>Телефон (міндетті емес)<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+7 700 000 00 00"></label>
                 <p class="muted">Атыңыз бен телефоныңызды көрсетсеңіз, олар тапсырыспен бірге сақталады. Флорист сізбен осы нөмір арқылы байланыса алады.</p>
-                <label>Алу тәсілі<select name="method">@foreach(var m in IndexModel.Methods){<option>@m</option>}</select></label>
-                <label>Алу күні<input type="date" required name="day" min="@Store.Today" max="@(Store.Now.AddDays(90).ToString("yyyy-MM-dd"))" value="@Store.Today"></label>
-                <label>Қалаған уақыт<select name="slot">@foreach(var s in IndexModel.Slots){<option>@s</option>}</select></label>
+                <label>Алу тәсілі<select name="method">{% for m in Methods %}<option>{{ m }}</option>{% endfor %}</select></label>
+                <label>Алу күні<input type="date" required name="day" min="{{ Today }}" max="{{ LastDay }}" value="{{ Today }}"></label>
+                <label>Қалаған уақыт<select name="slot">{% for s in Slots %}<option>{{ s }}</option>{% endfor %}</select></label>
                 <label>Ашықхатқа тілек (міндетті емес)<textarea name="wish" maxlength="180"></textarea></label>
-                <div class="row total">Гүлдердің құны<strong>@Model.Price(subtotal)</strong></div>
+                <div class="row total">Гүлдердің құны<strong>{{ Price(subtotal) }}</strong></div>
                 <p class="muted">Өтінім сақталады. WhatsApp-та хабарламаны жіберіп, мекенжайды және жеткізу ақысын келісіңіз.</p>
                 <button class="primary" name="op" value="order"><svg><use href="#wa"/></svg>WhatsApp-қа өту</button>
             </form>
             <a href="/?view=cart">Себетке оралу</a>
-        }
+        {% endif %}
         <a href="/#catalog">Таңдауды жалғастыру</a>
-    }
-    else if(view is "manage" or "edit")
-    {
-        <partial name="_Admin" model="Model"/>
-    }
-    else {<a href="/#catalog">Каталогқа оралу</a>}
+    {% elif view in ["manage","edit"] %}
+        {% if Admin  and  Screen=="manage" %}
+    <a href="/?view=edit" class="primary">Гүл шоғын қосу</a>
+    <a href="/admin">Тапсырыстар</a>
+    {% for p in Catalog %}
+        <a class="adminrow" href="/?view=edit&id={{ p.Id }}"><img alt="{{ p.Name }}" src="/assets/{{ p.Image }}.webp">
+        <span>{{ p.Name }} · {{ Price(p.Price) }} {{ "(жасырын)" if not p.Active else "" }}</span><small>Өзгерту</small></a>
+    {% endfor %}
+{% elif Admin  and  Screen=="edit" %}
+
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ p.Id }}">
+        <label>Атауы<input name="name" value="{{ p.Name }}" required maxlength="80"></label>
+        <label>Құрамы<input name="details" value="{{ p.Details }}" required maxlength="80"></label>
+        <label>Санаты<input name="category" value="{{ p.Category }}" required maxlength="80"></label>
+        <label>Бағасы (₸)<input name="price" type="number" min="1" max="1000000" value="{{ p.Price }}" required></label>
+        <label>Сурет<select name="image">
+        {% for s in Samples %}<option value="{{ s.Image }}" {% if p.Image==s.Image %}selected{% endif %}>{{ s.Name }}</option>{% endfor %}
+        </select></label>
+        <select name="active" aria-label="Көрінуі"><option value="1" {% if p.Active %}selected{% endif %}>Сатылымда</option>
+        <option value="0" {% if not p.Active %}selected{% endif %}>Каталогтан алып тастау</option></select>
+        <button class="primary" name="op" value="save">Сақтау</button>
+    </form>
+    <a href="/?view=manage">Артқа</a>
+{% endif %}
+    {% else %}<a href="/#catalog">Каталогқа оралу</a>{% endif %}
     </div>
 </section>
-}
+{% endif %}
 <section class="info" id="help"><div class="wrap questions"><div><h2>Жиі қойылатын сұрақтар</h2><a class="wa" href="https://wa.me/77088458107"><svg><use href="#wa"/></svg>Флористке жазу</a></div><div>
 <details><summary>Гүлге қалай тапсырыс беремін?</summary><p>Гүл шоғын себетке қосып, алу күнін таңдаңыз. WhatsApp-та дайын хабарламаны жіберіңіз. Флорист гүлдердің барын тексеріп, тапсырысыңызды растайды.</p></details>
 <details><summary>Жеткізу құны қанша?</summary><p>Жеткізу ақысы мекенжайға байланысты. Ол гүлдің бағасына кірмейді. Мекенжайды WhatsApp-та көрсетіп, ақысын және жеткізу уақытын флористпен келісіңіз.</p></details>
@@ -180,3 +170,4 @@ else
 </div></div></section></main>
 <footer id="contact"><div class="wrap row"><div><h3>Ansagan Flowers</h3>Аңсаған Шыңғыс</div><a href="/#catalog">Каталог</a><a href="/?view=delivery">Жеткізу және төлем</a><a class="wa" href="https://wa.me/77088458107"><svg><use href="#wa"/></svg>+7 708 845 81 07</a><a href="/admin">Әкімші панелі</a></div></footer>
 </body></html>
+
