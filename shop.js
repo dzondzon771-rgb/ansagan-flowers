@@ -116,28 +116,40 @@ async function checkout(form,button) {
   const order={Id:id,Code:id.slice(0,8).toUpperCase(),Items:items,Total:total,Status:"new",PaidDay:null,
     Method:data.method,Day:data.day,Slot:data.slot,Customer:data.customer.trim(),Phone:phone,Created:date(0)};
   button.disabled=true;
+  let msg;
   try {
     const url="https://firestore.googleapis.com/v1/projects/ansagan-flowers-771-9f32/databases/(default)/documents/orders?documentId="+id;
     const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(encode(order).mapValue)});
     if(!res.ok) throw Error("order");
-    const msg=["Сәлеметсіз бе! Тапсырыс №"+order.Code,...items.map(i=>i.Flower.Name+" × "+i.Count+" — "+money(i.Sum)),
+    msg=["Сәлеметсіз бе! Тапсырыс №"+order.Code,...items.map(i=>i.Flower.Name+" × "+i.Count+" — "+money(i.Sum)),
       order.Customer, "Барлығы: "+money(total), [data.method,data.day,data.slot].join(" · "),
       data.wish?"Ашықхатқа: "+data.wish:"","Тапсырысты растай аласыз ба?"].filter(Boolean).join("\n");
     localStorage.removeItem("cart");
     sessionStorage.removeItem("orderId");
-    location.assign("https://wa.me/77088458107?text="+encodeURIComponent(msg));
+
   } catch {
     button.disabled=false;
     alert("Тапсырысты сақтау мүмкін болмады. Бетті жаңартыңыз немесе WhatsApp арқылы флористке жазыңыз.");
+    return;
   }
+  const link=document.createElement("a");
+  link.className="primary";
+  link.href="https://wa.me/77088458107?text="+encodeURIComponent(msg);
+  link.textContent="WhatsApp-та хабарламаны ашу";
+  const note=document.createElement("p");
+  note.textContent="№"+order.Code+" тапсырысы сақталды. WhatsApp ашылмаса, төмендегі сілтемені басыңыз.";
+  form.replaceChildren(note,link);
+  location.assign(link.href);
 }
 
 document.addEventListener("submit",e=>{
-  if(e.target.method!=="post") return;
+  if(e.target.getAttribute("method")?.toLowerCase()!=="post") return;
   e.preventDefault();
   if(!products) return;
-  const op=e.submitter.value;
-  if(op==="order") return checkout(e.target,e.submitter);
+  const button=e.submitter || e.target.querySelector("button");
+  if(!button || button.disabled) return;
+  const op=button.value;
+  if(op==="order") return checkout(e.target,button);
   const id=e.target.elements.id.value;
   if(op==="like") {
     if(likes.has(id)) likes.delete(id); else likes.add(id);
