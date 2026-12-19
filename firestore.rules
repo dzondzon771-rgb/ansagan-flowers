@@ -1,6 +1,20 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function manager() {
+      return request.auth != null && request.auth.uid == 'b9b4069419a647d381c7ebe8897cb08e'
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+    match /flowers/{id} {
+      allow read: if resource.data.Active == true || manager();
+      allow create, update: if manager()
+        && request.resource.data.keys().hasOnly(['Active','Id','Name','Price','Image','Details','Category'])
+        && request.resource.data.Active is bool && request.resource.data.Price is int
+        && request.resource.data.Price > 0 && request.resource.data.Price <= 1000000
+        && request.resource.data.Id is int && string(request.resource.data.Id) == id
+        && request.resource.data.Image is int && request.resource.data.Image >= 0
+        && request.resource.data.Image < 36;
+    }
     function line(i) {
       let x = request.resource.data.Items[i];
       let f = x.Flower;
@@ -14,6 +28,11 @@ service cloud.firestore {
       return request.resource.data.Items.size() > i ? request.resource.data.Items[i].Sum : 0;
     }
     match /orders/{id} {
+      allow read: if manager();
+      allow update: if manager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['Status','PaidDay'])
+        && request.resource.data.Status in ['new','accepted','ready','completed','cancelled']
+        && (request.resource.data.PaidDay == null || request.resource.data.PaidDay is string);
       allow create: if valid(request.resource.data, id);
     }
     function valid(o,id) {

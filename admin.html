@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Әкімші панелі · Ansagan Flowers</title>
+<link rel="stylesheet" href="/admin.css">
+<style>[hidden]{display:none!important}.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:16px;padding-bottom:32px}.products form{padding:18px;border-radius:16px;background:white;display:grid;gap:12px}.products img{width:100%;height:175px;object-fit:cover;border-radius:10px}.check input{width:20px;min-height:20px;display:inline-block;vertical-align:middle;margin:0 6px 0 0}.order{overflow-wrap:anywhere}.bar .links{gap:12px}#notice{background:#fff1dc;padding:12px;text-align:center;position:sticky;top:0;z-index:1}button:disabled{opacity:.6}</style>
+</head><body>
+<header><div class="bar wrap"><a class="brand" href="/"><span>Ansagan</span> FLOWERS</a>
+<nav class="links"><a href="/">Дүкен</a><button class="ghost" id="logout" hidden>Шығу</button></nav></div></header>
+<p role="status" id="notice" hidden></p>
+<section class="login" id="entry"><div class="art"></div>
+<form id="login" method="post"><h1>Әкімші панелі</h1><label>Құпиясөз<input type="password" required autocomplete="current-password" id="password"></label>
+<button disabled>Кіру</button></form></section>
+<main class="wrap" hidden id="panel">
+<div class="pageTitle"><div><p class="date">Астана уақыты</p><h1 id="title">Тапсырыстар</h1></div>
+<button id="switch" class="ghost">Каталог</button></div>
+<section id="orders"><div class="stats"></div>
+<form class="filters" style="margin-top:20px">
+<label>Іздеу<input name="q" placeholder="№, клиент немесе гүл"></label>
+<label>Алу күні<input name="day" type="date"></label>
+<label>Алу тәсілі<select name="method"><option value="">Барлығы</option><option>Жеткізу</option><option>Өзім алып кетемін</option></select></label>
+<label>Төлем<select name="payment"><option value="">Барлығы</option><option value="paid">Төленді</option><option value="due">Төленбеді</option></select></label>
+<button type="reset" class="ghost">Тазарту</button></form>
+<nav class="tabs"></nav><div class="summary"></div><div id="rows"></div></section>
+<section id="catalogue" hidden><div class="products"></div></section>
+</main><script type="module" src="/admin.js"></script></body></html>

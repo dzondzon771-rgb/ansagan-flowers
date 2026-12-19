@@ -154,10 +154,46 @@ document.addEventListener("submit",e=>{
   if(view==="cart") render(); else location.assign("/?view=cart");
 });
 window.addEventListener("pageshow",e=>{if(e.persisted) location.reload()});
-fetch("/flowers.json").then(r=>r.json()).then(data=>{
+async function loadProducts() {
+  const url="https://firestore.googleapis.com/v1/projects/ansagan-flowers-771-9f32/databases/(default)/documents:runQuery";
+  const query={structuredQuery:{from:[{collectionId:"flowers"}],where:{fieldFilter:{field:{fieldPath:"Active"},op:"EQUAL",value:{booleanValue:true}}}}};
+  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(query)});
+  if(!res.ok) throw Error("catalogue");
+  const data={};
+  for(const row of await res.json()){
+    if(!row.document) continue;
+    const f=Object.fromEntries(Object.entries(row.document.fields).map(([k,v])=>[k,v.integerValue!==undefined?Number(v.integerValue):Object.values(v)[0]]));
+    data[f.Id]=f;
+  }
+  const grid=$("#grid"), pattern=grid.querySelector(".card") || $("#pattern").content.querySelector(".card");
+  const rank=[0,9,1,2,28,16,25,3,4,32,23,29];
+  const priority=f=>rank.includes(f.Image)?rank.indexOf(f.Image):100+f.Image;
+  const rows=Object.values(data).sort((a,b)=>priority(a)-priority(b));
+  grid.replaceChildren();
+  for(const f of rows){
+    const card=pattern.cloneNode(true);
+    card.id="item-"+f.Id;
+    for(const a of card.querySelectorAll("a")) a.href="/?view=product&id="+f.Id;
+    for(const input of card.querySelectorAll('input[name="id"]')) input.value=f.Id;
+    card.querySelector("img").src="/assets/"+f.Image+".webp";
+    card.querySelector("img").alt=f.Name;
+    card.querySelector("h4 a").textContent=f.Name;
+    card.querySelector("p").textContent=f.Details;
+    card.querySelector("strong").textContent=money(f.Price);
+    card.querySelector(".tag")?.remove();
+    if([9,28,25,29,31,32].includes(f.Image)) card.insertAdjacentHTML("beforeend",'<span class="tag">Жаңа</span>');
+    grid.append(card);
+  }
+  const select=$("#searchForm").content.querySelector("select");
+  for(const cat of new Set(rows.map(f=>f.Category))) if(!Array.from(select.options).some(o=>o.value===cat)) select.add(new Option(cat,cat));
+  return data;
+}
+loadProducts().then(data=>{
+
   products=data;
   for(const id in cart) if(!products[id]) delete cart[id];
   save();
   render();
   if(location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }).catch(()=>alert("Каталогты жүктеу мүмкін болмады. Бетті жаңартыңыз."));
+
